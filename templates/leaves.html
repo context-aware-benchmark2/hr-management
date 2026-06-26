@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Leave Management</h3>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createLeaveModal">Create Leave Request</button>
+</div>
+<div id="leaveMessage" class="alert d-none"></div>
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-striped mb-0">
+            <thead>
+                <tr>
+                    <th>Request ID</th>
+                    <th>User ID</th>
+                    <th>Start Date</th>
+                    <th>End Date</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for l in leave_requests %}
+                <tr>
+                    <td>{{ l.id }}</td>
+                    <td>{{ l.user_id }}</td>
+                    <td>{{ l.start_date }}</td>
+                    <td>{{ l.end_date }}</td>
+                    <td><span class="badge bg-info text-dark">{{ l.status }}</span></td>
+                    <td class="d-flex gap-2">
+                        <button class="btn btn-sm btn-outline-success" onclick="approveLeave({{ l.id }}, 'approved')">Approve</button>
+                        <button class="btn btn-sm btn-outline-danger" onclick="approveLeave({{ l.id }}, 'rejected')">Reject</button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="createLeaveModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Create Leave Request</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="createLeaveForm" class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label">User ID</label>
+                        <input class="form-control" type="number" id="leave_user_id" required>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Start Date</label>
+                        <input class="form-control" type="date" id="leave_start_date" required>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">End Date</label>
+                        <input class="form-control" type="date" id="leave_end_date" required>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="createLeave()">Submit</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function leaveNotice(type, text) {
+        const box = document.getElementById('leaveMessage');
+        box.className = `alert alert-${type}`;
+        box.textContent = text;
+    }
+
+    async function createLeave() {
+        const payload = {
+            user_id: parseInt(document.getElementById('leave_user_id').value),
+            start_date: document.getElementById('leave_start_date').value,
+            end_date: document.getElementById('leave_end_date').value
+        };
+        const resp = await fetch('/api/leaves/create', {method: 'POST', headers: authHeaders(), body: JSON.stringify(payload)});
+        const data = await resp.json();
+        if (!resp.ok) {
+            leaveNotice('danger', data.error || 'Submission failed');
+            return;
+        }
+        leaveNotice('success', `Leave request #${data.leave_id} created`);
+        loadProtected('/leaves');
+    }
+
+    async function approveLeave(leaveId, status) {
+        const resp = await fetch('/api/leaves/approve', {
+            method: 'POST',
+            headers: authHeaders(),
+            body: JSON.stringify({leave_id: leaveId, status})
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+            leaveNotice('danger', data.error || 'Update failed');
+            return;
+        }
+        leaveNotice('success', `Leave #${leaveId} set to ${status}`);
+        loadProtected('/leaves');
+    }
+</script>
+{% endblock %}
+

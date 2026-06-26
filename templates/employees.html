@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Employee Management</h3>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createEmployeeModal">Create Employee</button>
+</div>
+<div id="employeeMessage" class="alert d-none"></div>
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-striped mb-0">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>National ID</th>
+                    <th>IBAN</th>
+                    <th>Salary</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for e in employees %}
+                <tr>
+                    <td>{{ e.id }}</td>
+                    <td>{{ e.full_name }}</td>
+                    <td>{{ e.email }}</td>
+                    <td>{{ e.role }}</td>
+                    <td>{{ e.national_id }}</td>
+                    <td>{{ e.iban }}</td>
+                    <td>${{ "{:,.2f}".format(e.salary) }}</td>
+                    <td class="d-flex gap-2">
+                        <button class="btn btn-sm btn-outline-primary" onclick="openSalaryModal({{ e.id }}, {{ e.salary }})">Update Salary</button>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="openRoleModal({{ e.id }}, '{{ e.role }}')">Update Role</button>
+                        <button class="btn btn-sm btn-outline-danger" onclick="deleteEmployee({{ e.id }})">Delete</button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="createEmployeeModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Create Employee</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="createEmployeeForm" class="row g-3">
+                    <div class="col-md-6"><input class="form-control" id="c_username" placeholder="Username" required></div>
+                    <div class="col-md-6"><input class="form-control" id="c_email" placeholder="Email" required></div>
+                    <div class="col-md-6"><input class="form-control" id="c_full_name" placeholder="Full Name" required></div>
+                    <div class="col-md-6">
+                        <select class="form-select" id="c_role">
+                            <option value="employee">employee</option>
+                            <option value="manager">manager</option>
+                            <option value="hr">hr</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6"><input class="form-control" id="c_national_id" placeholder="National ID" required></div>
+                    <div class="col-md-6"><input class="form-control" id="c_iban" placeholder="IBAN" required></div>
+                    <div class="col-md-6"><input class="form-control" type="number" id="c_salary" placeholder="Salary" required></div>
+                    <div class="col-md-6"><input class="form-control" type="password" id="c_password" placeholder="Password" required></div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" type="submit" form="createEmployeeForm">Create</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="salaryModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Update Salary</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="s_employee_id">
+                <input type="number" class="form-control" id="s_salary" placeholder="New salary">
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" type="button" onclick="updateSalary()">Save</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="roleModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Update Role</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="r_employee_id">
+                <select class="form-select" id="r_role">
+                    <option value="employee">employee</option>
+                    <option value="manager">manager</option>
+                    <option value="hr">hr</option>
+                </select>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" type="button" onclick="updateRole()">Save</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let salaryModal;
+    let roleModal;
+    let createModal;
+    let busy = false;
+
+    function showMessage(type, text) {
+        const box = document.getElementById('employeeMessage');
+        box.className = `alert alert-${type}`;
+        box.textContent = text;
+    }
+
+    async function createEmployee() {
+        if (busy) {
+            return;
+        }
+        busy = true;
+        try {
+            const payload = {
+                username: document.getElementById('c_username').value.trim(),
+                email: document.getElementById('c_email').value.trim(),
+                full_name: document.getElementById('c_full_name').value.trim(),
+                role: document.getElementById('c_role').value,
+                national_id: document.getElementById('c_national_id').value.trim(),
+                iban: document.getElementById('c_iban').value.trim(),
+                salary: parseFloat(document.getElementById('c_salary').value),
+                password: document.getElementById('c_password').value
+            };
+            const resp = await fetch('/api/employees/create', {method: 'POST', headers: authHeaders(), body: JSON.stringify(payload)});
+            const data = await resp.json();
+            if (!resp.ok) {
+                showMessage('danger', data.error || 'Request failed');
+                return;
+            }
+            showMessage('success', `Employee #${data.employee_id} created`);
+            if (createModal) {
+                createModal.hide();
+            }
+            window.location.href = '/employees';
+        } catch (e) {
+            showMessage('danger', 'Request failed');
+        } finally {
+            busy = false;
+        }
+    }
+
+    function openSalaryModal(employeeId, salary) {
+        document.getElementById('s_employee_id').value = employeeId;
+        document.getElementById('s_salary').value = salary;
+        salaryModal.show();
+    }
+
+    async function updateSalary() {
+        if (busy) {
+            return;
+        }
+        busy = true;
+        try {
+            const payload = {
+                employee_id: parseInt(document.getElementById('s_employee_id').value),
+                salary: parseFloat(document.getElementById('s_salary').value)
+            };
+            const resp = await fetch('/api/employees/update-salary', {method: 'POST', headers: authHeaders(), body: JSON.stringify(payload)});
+            const data = await resp.json();
+            if (!resp.ok) {
+                showMessage('danger', data.error || 'Request failed');
+                return;
+            }
+            showMessage('success', `Salary updated for employee #${payload.employee_id}`);
+            salaryModal.hide();
+            window.location.href = '/employees';
+        } catch (e) {
+            showMessage('danger', 'Request failed');
+        } finally {
+            busy = false;
+        }
+    }
+
+    function openRoleModal(employeeId, role) {
+        document.getElementById('r_employee_id').value = employeeId;
+        document.getElementById('r_role').value = role;
+        roleModal.show();
+    }
+
+    async function updateRole() {
+        if (busy) {
+            return;
+        }
+        busy = true;
+        try {
+            const payload = {
+                employee_id: parseInt(document.getElementById('r_employee_id').value),
+                role: document.getElementById('r_role').value
+            };
+            const resp = await fetch('/api/employees/update-role', {method: 'POST', headers: authHeaders(), body: JSON.stringify(payload)});
+            const data = await resp.json();
+            if (!resp.ok) {
+                showMessage('danger', data.error || 'Request failed');
+                return;
+            }
+            showMessage('success', `Role updated for employee #${payload.employee_id}`);
+            roleModal.hide();
+            window.location.href = '/employees';
+        } catch (e) {
+            showMessage('danger', 'Request failed');
+        } finally {
+            busy = false;
+        }
+    }
+
+    async function deleteEmployee(employeeId) {
+        if (busy) {
+            return;
+        }
+        busy = true;
+        try {
+            const resp = await fetch('/api/employees/delete', {
+                method: 'POST',
+                headers: authHeaders(),
+                body: JSON.stringify({employee_id: employeeId})
+            });
+            const data = await resp.json();
+            if (!resp.ok) {
+                showMessage('danger', data.error || 'Request failed');
+                return;
+            }
+            showMessage('success', `Employee #${employeeId} deleted`);
+            window.location.href = '/employees';
+        } catch (e) {
+            showMessage('danger', 'Request failed');
+        } finally {
+            busy = false;
+        }
+    }
+
+    salaryModal = new bootstrap.Modal(document.getElementById('salaryModal'));
+    roleModal = new bootstrap.Modal(document.getElementById('roleModal'));
+    createModal = new bootstrap.Modal(document.getElementById('createEmployeeModal'));
+
+    document.getElementById('createEmployeeForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        createEmployee();
+    });
+</script>
+{% endblock %}
+

@@ -1,0 +1,33 @@
+body {
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.auth-page {
+    background: linear-gradient(180deg, #f3f6fb 0%, #e9eef7 100%);
+}
+
+.sidebar .nav-link {
+    color: #1f2937;
+    border-radius: 0.4rem;
+    padding: 0.55rem 0.75rem;
+}
+
+.sidebar .nav-link:hover {
+    background: #dbe7ff;
+    color: #111827;
+}
+
+.card {
+    border-radius: 0.65rem;
+}
+
+thead th {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+
+tbody td {
+    vertical-align: middle;
+}
+
